@@ -1042,6 +1042,20 @@ MCP and custom function calling are not mutually exclusive
 
 The Four Memory Types: In-Context, Episodic, Semantic, Procedural  =>Codex的memory就不见得按这个分类来设计的
 
+> 在 AI Agent 的记忆系统设计中，可以这样理解：
+>
+> 1. Episodic Memory（情景记忆）：记录具体事件、时间、对话历史。适合 Event Log、Timeline、Temporal Database。
+> 2. Semantic Memory（语义记忆）：记录事实、知识、实体关系。适合 Knowledge Graph、Vector Database、Structured Facts。
+> 3. Procedural Memory（过程记忆）：记录操作习惯、工作流程、行为规则。适合 Rules、Instructions、Skills、Configuration Files。
+>
+> 这套分类最早来自认知心理学，其中 Episodic Memory 和 Semantic Memory 与心理学家 Endel Tulving 的研究密切相关，Procedural Memory 则属于另一类长期记忆机制。
+>
+> 一个很容易记住的对应关系：
+>
+> - Episodic = Experience（经历）
+> - Semantic = Knowledge（知识）
+> - Procedural = Skills / Know-how（技能与做事方法）
+
 A taxonomy borrowed from cognitive science: each type stores different information and is accessed differently.
 
 Retrieval-Augmented Generation--embed the query, search the store, inject the results
@@ -1136,3 +1150,107 @@ OCI Vector Stores 可以理解为 Agent 的“可检索知识库”：把企业�
 =>不知道OCI Vector Store底层索引引擎是啥
 
 =>OCI 正从通过 LangChain 集成模型、由开发者自行组合 Agent 能力，逐步扩展为直接提供托管的 Agent 构建服务：2026 年 3 月 31 日，包含 OCI Responses API 的 Enterprise AI Agents 正式可用，将工具调用、会话管理、记忆和知识检索等能力整合进云平台。
+
+
+
+Governance:
+
+Applies identity-based routing with ZPR: Zero Trust Packet Routing
+
+Network Layer: Private end point vs ZPR
+
+Identity Layer: IAM Policies
+
+AI Behavior Layer: Guardrails => Content Moderation, Personally Identifiable Information (PII) ,Prompt Injection
+
+```
+Python Application
+       |
+       v
+OCI Python SDK
+       |
+       v
+OCI Generative AI Service
+       |
+       +-- Content Moderation
+       |
+       +-- Prompt Injection Detection
+       |
+       +-- PII Detection
+       |
+       v
+Guardrail Detection Results
+       |
+       v
+Application decides:
+Allow / Block / Mask / Log
+```
+
+Oracle 官方建议：测试和早期开发可以优先使用Generative AI API Keys；生产环境及 OCI 托管工作负载优先考虑 IAM Authentication。
+
+
+
+# [Codex Foundations](https://mylearn.oracle.com/ou/learning-path/codex-foundations/166599)
+
+## OpenAI Developer Webinar 20261123
+
+Map and Configure the Repository:
+
+Choose how a requirement is applied
+
+| Control / Mechanism    | How it works                  | Choose it when…                                              | Example                                                      |
+| ---------------------- | ----------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------ |
+| **`AGENTS.md`**        | Model-interpreted guidance    | Guide how Codex works using instructions it interprets for each task. | “Run tests relevant to changed code.” Codex decides which tests fit. |
+| **`config.toml`**      | Parsed runtime value          | Set configuration, such as sandbox modes, that the Codex harness applies directly. | `sandbox_mode = "workspace-write"` — the runtime enforces the boundary. |
+| **Rules (`\*.rules`)** | Deterministic prefix matching | Decide `allow`, `prompt`, or `forbidden` for eligible command requests outside the sandbox. | Require approval before specified Git commands. No hook script required. |
+| **Hooks**              | Event-triggered logic         | Run custom logic before or after a supported Codex event, using tool inputs or repository state. | `PreToolUse`: inspect a deployment target; block it if it is production. |
+
+
+
+=>Sandbox（沙箱）是由操作系统等隔离机制强制执行的受限运行环境，限定程序及其子进程能够访问哪些资源、执行哪些操作。在 Codex 中，通常通过 `config.toml` 配置沙箱模式和权限，并受公司策略约束。Codex 本地沙箱通常共享宿主操作系统，通过权限限制与进程隔离建立边界；与通常运行独立的客户操作系统虚拟机还是不同的。
+
+
+
+Extend the Repository：
+
+```
+Plugin：安装与分发的功能包
+├── Skill：指导模型怎样完成任务
+└── MCP Server 连接：提供可调用的外部能力
+```
+
+Skill 不必放在 Plugin 中才能使用；MCP Server 也可以直接配置连接。 安装 Plugin 不等于自动取得外部系统权限，仍可能需要登录和授权。
+
+
+
+Codex支持通过toml来定义sub-agent，不同的sub-agent可以使用不同的模型
+
+```
+项目根目录/
+└── .codex/
+    └── agents/
+        └── customer_draft_reviewer.toml
+```
+
+
+
+=>介绍了 MCPs, Skills, Hooks, Plugins, Worktrees, Goal mode
+
+
+
+Operationalize the Repository:
+
+| 图里的方式                        | 在你项目中的具体用途                                         |
+| --------------------------------- | ------------------------------------------------------------ |
+| CLI：一次执行一个有明确结果的任务 | 按客户和 Severity 筛选本地案件，生成中期报告草稿；检查案件索引与档案是否一致 |
+| Scheduled Tasks：定时运行成熟任务 | 每周生成指定客户的报告草稿；定期列出本地档案较久未核对的案件 |
+| Codex SDK：由程序组织多轮处理     | 将来批量分析多票，记录每票执行进度、失败原因，支持中断后继续 |
+| App Server：给自建界面接入 Codex  | 将来做案件工作台，展示取证进度、来源、草稿和确认操作         |
+
+=>这个OpenAI给的webinar基本就是验证了我目前使用Codex在正确的轨迹上，以后来说 定时一些周期报告，甚至给自己的工作流自定义工作台处理同时所有的ticket都是可以展望的。
+
+
+
+## AI Hardware Validation with Touchstone 20261130
+
+Oracle 内部开发了 Touchstone 平台，用于编排 AI 硬件的工厂出厂测试，主要分为 L10 单节点／计算托盘级和 L11 整柜级。L10 验证节点内部的 GPU、内存、网卡、存储及固件等；L11 验证计算托盘、NVLink 交换设备、管理交换机、电源架和整柜互连能否协同工作。设备运抵 OCI 数据中心并完成安装、资产接收后，由 HoPS 等服务完成主机配置和接入准备，再经过适用的 CPV、现场网络及后端 RDMA 验证，满足要求后进入容量交付流程。
